@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Surprise</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: sans-serif;
+            background-color: #f0f0f0;
+            transition: background-color 2s ease;
+        }
+
+        .page {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1s ease;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* --- Етап 1: Сканування --- */
+        #scanner-page {
+            background-color: #1a1a1a;
+            flex-direction: column;
+        }
+
+        .fingerprint-container {
+            position: relative;
+            width: 150px;
+            height: 150px;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .fingerprint-icon {
+            width: 100%;
+            height: 100%;
+            fill: #3498db;
+            transition: transform 0.2s;
+        }
+
+        .fingerprint-container:active .fingerprint-icon {
+            transform: scale(0.95);
+            animation: pulse 0.5s infinite;
+        }
+
+        .progress-ring {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform: rotate(-90deg);
+        }
+
+        .progress-ring__circle {
+            stroke: #3498db;
+            stroke-dasharray: 440;
+            stroke-dashoffset: 440;
+            transition: stroke-dashoffset 0.1s linear;
+        }
+
+        @keyframes pulse {
+            0% { filter: drop-shadow(0 0 5px #3498db); }
+            50% { filter: drop-shadow(0 0 20px #3498db); }
+            100% { filter: drop-shadow(0 0 5px #3498db); }
+        }
+
+        /* --- Етап 2: Скретч-карта --- */
+        #test-page {
+            background-color: #fff;
+        }
+
+        .scratch-container {
+            position: relative;
+            width: 300px;
+            height: 450px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border-radius: 15px;
+            overflow: hidden;
+        }
+
+        #scratch-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            cursor: crosshair;
+            z-index: 2;
+            touch-action: none;
+        }
+
+        .test-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 1;
+        }
+
+        /* --- Етап 3: Фінал --- */
+        .baby-photo {
+            position: absolute;
+            width: 0;
+            height: 0;
+            opacity: 0;
+            border-radius: 50%;
+            border: 10px solid white;
+            box-shadow: 0 0 50px rgba(0,0,0,0.2);
+            z-index: 10;
+            transition: all 1.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            object-fit: cover;
+        }
+
+        .baby-photo.show {
+            width: 300px;
+            height: 300px;
+            opacity: 1;
+            transform: translateY(-50px);
+        }
+
+        body.pink-mode {
+            background-color: #ffd1dc;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="scanner-page" class="page">
+        <div class="fingerprint-container" id="auth-btn">
+            <svg class="progress-ring" width="150" height="150">
+                <circle class="progress-ring__circle" stroke-width="8" fill="transparent" r="70" cx="75" cy="75"/>
+            </svg>
+            <svg class="fingerprint-icon" viewBox="0 0 24 24">
+                <path d="M17.81 4.47c-.08 0-.16-.02-.23-.06C15.66 3.42 14 3 12.01 3c-1.98 0-3.86.47-5.57 1.41-.24.13-.54.04-.67-.2-.13-.24-.04-.55.2-.68C7.82 2.52 9.86 2 12.01 2c2.13 0 3.99.47 6.03 1.56.24.13.33.43.2.67-.09.15-.24.24-.43.24zM3.5 9.72c-.1 0-.2-.03-.29-.09-.23-.15-.28-.47-.13-.7.99-1.4 2.25-2.5 3.75-3.27C10.85 3.64 12.02 3.5 13.05 3.5c1.11 0 2.45.21 3.98.63.26.07.41.34.33.6-.07.26-.34.41-.6.33-1.46-.4-2.71-.6-3.71-.6-1.01 0-2.12.13-3.95 1.1-1.38.72-2.53 1.73-3.46 2.93-.11.15-.26.23-.44.23zm13.13 13.1c-.08 0-.16-.02-.24-.06-.5-.26-.85-.45-1.07-.58-2.1-1.21-3.41-1.84-5.27-1.84-1.87 0-3.39.59-5.26 2.05-.21.17-.52.13-.69-.08-.17-.21-.13-.52.08-.69 2.02-1.58 3.77-2.28 5.87-2.28 2.03 0 3.46.68 5.67 1.96.26.15.51.29.98.54.23.12.33.42.21.65-.09.18-.26.29-.48.29zM12.01 19c-1.2 0-2.31-.22-3.31-.64-1.12-.47-1.63-1.03-2.34-2.45-.63-1.28-.97-3.11-.97-5.12 0-3.9 2.97-7.08 6.62-7.08s6.62 3.18 6.62 7.08c0 .28-.22.5-.5.5s-.5-.22-.5-.5c0-3.35-2.55-6.08-5.62-6.08s-5.62 2.73-5.62 6.08c0 1.86.31 3.56.88 4.71.59 1.18 1 1.57 1.85 1.93.89.37 1.89.57 2.97.57 1.43 0 3.03-.35 4.77-1.04.26-.1.55.03.65.29.1.26-.03.55-.29.65-1.86.74-3.59 1.13-5.17 1.13zm5.55-1.57c-.12 0-.25-.04-.36-.13-2.14-1.81-4.14-2.71-5.94-2.71-1.55 0-3.04.66-4.43 1.96-.2.19-.52.17-.71-.03-.19-.2-.17-.52.03-.71 1.55-1.45 3.25-2.22 5.11-2.22 2.02 0 4.23 1 6.68 3.06.21.18.23.5.05.71-.11.12-.27.17-.43.17zm-1.17-3.23c-.1 0-.2-.03-.29-.1-.23-.15-.3-.46-.15-.7.86-1.33 1.3-2.9 1.3-4.64 0-2.82-2.13-5.12-4.75-5.12-2.43 0-4.44 1.96-4.71 4.59-.03.28-.27.48-.54.45-.28-.03-.48-.27-.45-.54.34-3.24 2.84-5.51 5.7-5.51 3.17 0 5.75 2.75 5.75 6.12 0 1.95-.5 3.73-1.48 5.25-.1.15-.25.24-.43.24z"/>
+            </svg>
+        </div>
+    </div>
+
+    <div id="test-page" class="page hidden">
+        <div class="scratch-container">
+            <canvas id="scratch-canvas" width="300" height="450"></canvas>
+            <img src="https://i.ibb.co/23LwPSTq/test.jpg" class="test-image" alt="test">
+        </div>
+    </div>
+
+    <img id="baby-img" src="https://i.ibb.co/7tZTyVdW/Gemini-Generated-Image-5gtk5p5gtk5p5gtk.png" class="baby-photo" alt="baby">
+
+    <script>
+        // --- Логіка Етапу 1 (Сканування) ---
+        const authBtn = document.getElementById('auth-btn');
+        const circle = document.querySelector('.progress-ring__circle');
+        const radius = circle.r.baseVal.value;
+        const circumference = 2 * Math.PI * radius;
+        let pressTimer;
+        let progress = 0;
+
+        circle.style.strokeDasharray = `${circumference} ${circumference}`;
+
+        function setProgress(percent) {
+            const offset = circumference - (percent / 100) * circumference;
+            circle.style.strokeDashoffset = offset;
+        }
+
+        function startPress() {
+            progress = 0;
+            pressTimer = setInterval(() => {
+                progress += 2; // Швидкість заповнення
+                setProgress(progress);
+                if (progress >= 100) {
+                    clearInterval(pressTimer);
+                    completeStage1();
+                }
+            }, 60);
+        }
+
+        function endPress() {
+            clearInterval(pressTimer);
+            if (progress < 100) {
+                progress = 0;
+                setProgress(0);
+            }
+        }
+
+        authBtn.addEventListener('mousedown', startPress);
+        authBtn.addEventListener('mouseup', endPress);
+        authBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startPress(); });
+        authBtn.addEventListener('touchend', endPress);
+
+        function completeStage1() {
+            document.getElementById('scanner-page').classList.add('hidden');
+            setTimeout(() => {
+                document.getElementById('test-page').classList.remove('hidden');
+                initScratch();
+            }, 1000);
+        }
+
+        // --- Логіка Етапу 2 (Скретч-карта) ---
+        function initScratch() {
+            const canvas = document.getElementById('scratch-canvas');
+            const ctx = canvas.getContext('2d');
+            let isDrawing = false;
+
+            // Малюємо захисний шар
+            ctx.fillStyle = '#b0b0b0';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Додаємо трохи текстури "металіка"
+            for(let i=0; i<1000; i++) {
+                ctx.fillStyle = 'rgba(255,255,255,0.1)';
+                ctx.fillRect(Math.random()*canvas.width, Math.random()*canvas.height, 2, 2);
+            }
+
+            ctx.globalCompositeOperation = 'destination-out';
+
+            function scratch(e) {
+                if (!isDrawing) return;
+                const rect = canvas.getBoundingClientRect();
+                const x = (e.clientX || e.touches[0].clientX) - rect.left;
+                const y = (e.clientY || e.touches[0].clientY) - rect.top;
+
+                ctx.beginPath();
+                ctx.arc(x, y, 30, 0, Math.PI * 2);
+                ctx.fill();
+                checkScratchProgress();
+            }
+
+            canvas.addEventListener('mousedown', () => isDrawing = true);
+            canvas.addEventListener('mousemove', scratch);
+            window.addEventListener('mouseup', () => isDrawing = false);
+            canvas.addEventListener('touchstart', () => isDrawing = true);
+            canvas.addEventListener('touchmove', scratch);
+
+            function checkScratchProgress() {
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                let clearedPixels = 0;
+                for (let i = 3; i < imageData.data.length; i += 4) {
+                    if (imageData.data[i] === 0) clearedPixels++;
+                }
+                const percent = (clearedPixels / (canvas.width * canvas.height)) * 100;
+                if (percent > 50) {
+                    canvas.style.pointerEvents = 'none';
+                    canvas.style.opacity = '0';
+                    canvas.style.transition = 'opacity 1s';
+                    completeStage2();
+                }
+            }
+        }
+
+        // --- Логіка Етапу 3 (Фінал) ---
+        function completeStage2() {
+            document.body.classList.add('pink-mode');
+            const babyImg = document.getElementById('baby-img');
+            babyImg.classList.add('show');
+
+            // Запуск конфеті
+            const duration = 15 * 1000;
+            const animationEnd = Date.now() + duration;
+            const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100 };
+
+            function randomInRange(min, max) {
+                return Math.random() * (max - min) + min;
+            }
+
+            const interval = setInterval(function() {
+                const timeLeft = animationEnd - Date.now();
+
+                if (timeLeft <= 0) {
+                    return clearInterval(interval);
+                }
+
+                const particleCount = 50 * (timeLeft / duration);
+                
+                // Рожеві конфеті різних форм
+                confetti(Object.assign({}, defaults, { 
+                    particleCount, 
+                    origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 },
+                    colors: ['#ff69b4', '#ffb6c1', '#ffffff']
+                }));
+                confetti(Object.assign({}, defaults, { 
+                    particleCount, 
+                    origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 },
+                    colors: ['#ff69b4', '#ff1493', '#ffe4e1']
+                }));
+            }, 250);
+        }
+    </script>
+</body>
+</html>
